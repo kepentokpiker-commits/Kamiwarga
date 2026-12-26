@@ -275,7 +275,6 @@ jobs:
             export ROOT_DIR="$GITHUB_WORKSPACE"
             export LUMINAIRE_PATCH_DIR="$GITHUB_WORKSPACE/luminaire_tools"
 
-            # 🛠️ Tambahan: Deklarasikan fungsi untuk resukisu.sh / sukisu.sh
             function log() { echo "✅ $1"; }
             export -f log
             function error() { echo "❌ $1"; exit 1; }
@@ -330,12 +329,12 @@ jobs:
               exit 1
             fi
 
-            # Set KSU_VER dari file script jika tersedia
             if [ -z "$RESUKISU_VERSION_DISPLAY" ] && [ -z "$SUKISU_VERSION_DISPLAY" ]; then
               echo "KSU_VER=$ROOT_MANAGER" >> $GITHUB_ENV
             fi
             cd ..
           fi
+
       - name: Patch SuSFS for 5.10
         if: inputs.ENABLE_KERNELSU_NEXT == true && inputs.ENABLE_SUSFS == true
         run: |
@@ -359,18 +358,15 @@ jobs:
             echo "::warning::SuSFS patch had issues applying cleanly, some hunks may have failed or already been applied."
           }
 
-          # Cek hunk yang gagal
           if find . -name '*.rej' | grep -q .; then
             echo "::error::Ada hunk SuSFS yang gagal:"
             find . -name '*.rej'
             exit 1
           fi
 
-          # Fix set_nameidata arguments (some 5.10 kernels use 3 args instead of 4)
           echo "::group::Fixing set_nameidata in fs/namei.c"
           sed -i 's/set_nameidata(nd, old_dfd, fake_filename, NULL)/set_nameidata(nd, old_dfd, fake_filename)/g' fs/namei.c
           echo "::endgroup::"
-
           echo "::endgroup::"
 
           DEFCONFIG="arch/arm64/configs/gki_defconfig"
@@ -407,20 +403,11 @@ jobs:
           export ROOT_DIR="$GITHUB_WORKSPACE"
 
           echo "::group::Mempersiapkan Lingkungan Addons secara Otomatis"
-          # 1. Update hardcoded paths dari kernel/ ke add-on/
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/addons/|/add-on/addons/|g' {} +
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/patches/|/add-on/patches/|g' {} +
-
-          # 2. Hancurkan backtick nyasar di droidspaces.sh
           sed -i 's/^KABI_PATCH=.*/KABI_PATCH="$LUMINAIRE_PATCH_DIR\/add-on\/patches\/001_GKI-below-6_12-fix_sysvipc_kabi_6_7_8.patch"/g' "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh" 2>/dev/null || true
-
-          # 3. FIX HARDCODE 6.1 DI LZ4KD.SH! Ubah 6.1 menjadi versi kernel aktual yang dibuild
           sed -i 's|/zram_patch/6.1/|/zram_patch/${KERNEL_VERSION}/|g' "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" 2>/dev/null || true
-
-          # 4. Mencegah infinite hang: Paksa semua curl agar timeout maksimal 15 detik
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/curl -LSs /curl -LSs -m 15 /g' {} +
-
-          # 5. Mencegah stuck: Paksa semua command patch memakai --batch
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/patch -p1/patch -p1 --batch/g' {} +
           echo "::endgroup::"
 
@@ -473,14 +460,19 @@ jobs:
           export LLVM_IAS=1
           export CROSS_COMPILE=aarch64-linux-gnu-
 
-          # Stamp the version banner (Linux version ... user@host ...)
-          # with kamiwarga builder identity instead of the runner default.
           export KBUILD_BUILD_USER="kamiwarga"
           export KBUILD_BUILD_HOST="kernel-linux"
 
           echo "::group::Configuring (gki_defconfig)"
           make O=out gki_defconfig
           echo "::endgroup::"
+
+          if [ "$BUILD_KO_MODULES" = "true" ] && [ -f "$GITHUB_WORKSPACE/ko/modules.config" ]; then
+            echo "::group::Applying ko/modules.config"
+            scripts/kconfig/merge_config.sh -m -O out out/.config "$GITHUB_WORKSPACE/ko/modules.config"
+            make O=out olddefconfig
+            echo "::endgroup::"
+          fi
 
           case "$LTO" in
             thin)
@@ -517,18 +509,27 @@ jobs:
             }
             make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install
             mkdir -p "$GITHUB_WORKSPACE/dist/ko"
-            find "$GITHUB_WORKSPACE/dist/modules_install" -type f -name "*.ko" -exec cp {} "$GITHUB_WORKSPACE/dist/ko/" \;
+
+            if [ -f "$GITHUB_WORKSPACE/ko/modules.list" ]; then
+              while IFS= read -r mod; do
+                mod="${mod%%#*}"
+                mod="$(echo "$mod" | xargs)"
+                [ -n "$mod" ] || continue
+                find "$GITHUB_WORKSPACE/dist/modules_install" -type f -name "$mod" -exec cp {} "$GITHUB_WORKSPACE/dist/ko/" \;
+              done < "$GITHUB_WORKSPACE/ko/modules.list"
+            else
+              find "$GITHUB_WORKSPACE/dist/modules_install" -type f -name "*.ko" -exec cp {} "$GITHUB_WORKSPACE/dist/ko/" \;
+            fi
+
             echo "── Compiled .ko count: $(find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name '*.ko' | wc -l) ──"
             echo "::endgroup::"
           fi
 
-          # Copy output
           cp out/arch/arm64/boot/Image* "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
 
           echo "── Build output ──"
           ls -lh "$GITHUB_WORKSPACE/dist/"
 
-          # Extract kernel version dynamically
           if [ -f out/include/generated/utsrelease.h ]; then
             KVER=$(grep UTS_RELEASE out/include/generated/utsrelease.h | cut -d'"' -f2)
             echo "Kernel version: $KVER"
@@ -583,7 +584,7 @@ jobs:
               MODULES_ZIP="${ZIP_NAME}-modules.zip"
               (cd "$GITHUB_WORKSPACE/dist/ko" && zip -r9 "$GITHUB_WORKSPACE/dist/${MODULES_ZIP}" .)
             else
-              echo "::warning::BUILD_KO_MODULES=true tapi tidak ada file .ko yang dihasilkan."
+              echo "::warning::BUILD_KO_MODULES=true tapi tidak ada file .ko yang cocok di dist/ko."
             fi
           fi
 
@@ -632,8 +633,7 @@ jobs:
             2. Flash via **TWRP / EXKM / FKM** atau KernelSU Manager.
             3. Reboot
           files: |
-            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
-            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}-modules.zip
+            ${{ github.workspace }}/dist/*.zip
           draft: false
           prerelease: false
 

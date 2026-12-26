@@ -1,1 +1,3 @@
-
+panfrost.ko
+gpu-sched.ko
+governor_simpleondemand.ko

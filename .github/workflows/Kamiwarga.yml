@@ -8,7 +8,7 @@ on:
         required: true
         default: "kamiwarga"
       BASE_REPO:
-        description: "Base kernel repo (kaminarich/GKI-Kernel or any android12-5.10 GKI source)"
+        description: "Base kernel repo (kamiwarga/GKI-Kernel or any android12-5.10 GKI source)"
         required: true
         default: "https://github.com/kepentokpiker-commits/kernel-linux.git"
       BASE_BRANCH:

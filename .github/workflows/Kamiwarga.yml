@@ -166,8 +166,8 @@ jobs:
       # ──────────────────────────────────────────────
       - name: Clone base kernel
         run: |
-          echo "::group::Cloning Luminaire Tools (from aetherium-build)"
-          git clone --depth=1 https://github.com/kaminarich/aetherium-build.git luminaire_tools
+          echo "::group::Cloning Build Tools (kepentokpiker-commits/Build.git)"
+          git clone --depth=1 https://github.com/kepentokpiker-commits/Build.git luminaire_tools
           echo "::endgroup::"
 
           echo "::group::Cloning base kernel: $BASE_REPO ($BASE_BRANCH)"
@@ -539,13 +539,13 @@ jobs:
           fi
 
       # ──────────────────────────────────────────────
-      # 6. Package with AnyKernel3 (AetheriumAnykernel)
+      # 6. Package with AnyKernel3 (Anykernel.git)
       # ──────────────────────────────────────────────
       - name: Package with AnyKernel3
         id: artifacts
         run: |
-          echo "::group::Packaging with AetheriumAnykernel (branch: gki)"
-          git clone --depth=1 -b gki https://github.com/kaminarich/AetheriumAnykernel.git anykernel
+          echo "::group::Packaging with Anykernel (branch: gki)"
+          git clone --depth=1 -b gki https://github.com/kepentokpiker-commits/Anykernel.git anykernel
 
           if [ ! -f "$GITHUB_WORKSPACE/dist/Image" ]; then
             echo "::error::Image not found, cannot pack AnyKernel3"

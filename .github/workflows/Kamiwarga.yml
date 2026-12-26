@@ -1,4 +1,4 @@
-name: kamiwarga-linux
+name: kamiwarga-linux 
 
 on:
   workflow_dispatch:
@@ -8,17 +8,13 @@ on:
         required: true
         default: "kamiwarga"
       BASE_REPO:
-        description: "Base kernel repo (kepentokpiker-commits/kernel-linux.git atau android12-5.10 GKI source)"
+        description: "Base kernel repo (kaminarich/GKI-Kernel or any android12-5.10 GKI source)"
         required: true
         default: "https://github.com/kepentokpiker-commits/kernel-linux.git"
       BASE_BRANCH:
-        description: "Branch di repo base kernel (mis. android12-5.10, main, atau branch device)"
+        description: "Base repo branch"
         required: true
         default: "android12-5.10"
-      BASE_REF:
-        description: "Opsional: tag atau commit SHA tertentu di BASE_REPO (kosongkan untuk pakai BASE_BRANCH)"
-        required: false
-        default: ""
       UPSTREAM_TAG:
         description: "Google upstream tag to merge (leave empty to skip merge)"
         required: false
@@ -97,62 +93,18 @@ on:
         required: true
         type: boolean
         default: false
-      PACKAGE_FORMAT:
-        description: "Output format: both (zip + boot.img), anykernel (zip), boot_img (img)"
-        required: true
-        type: choice
-        options:
-          - "both"
-          - "anykernel"
-          - "boot_img"
-        default: "both"
-      BOOT_HEADER_VERSION:
-        description: "Boot header version untuk boot.img (2, 3, atau 4)"
-        required: true
-        type: choice
-        options:
-          - "4"
-          - "3"
-          - "2"
-        default: "4"
-      KERNEL_COMPRESSION:
-        description: "Kompresi Image di boot.img (lz4, gzip, none)"
-        required: true
-        type: choice
-        options:
-          - "lz4"
-          - "gzip"
-          - "none"
-        default: "lz4"
-      BOOT_CMDLINE:
-        description: "Kernel cmdline untuk boot.img"
-        required: false
-        default: "loglevel=0"
-      OS_VERSION:
-        description: "Android OS version untuk boot.img"
-        required: false
-        default: "14.0.0"
-      OS_PATCH_LEVEL:
-        description: "Security patch level (YYYY-MM)"
-        required: false
-        default: "2026-01"
-      STOCK_BOOT_URL:
-        description: "Opsional: URL stock boot.img untuk ambil ramdisk"
-        required: false
-        default: ""
 
 jobs:
   build:
-    name: "${{ inputs.KERNEL_NAME }} | ${{ inputs.BASE_BRANCH }} | ${{ inputs.UPSTREAM_TAG || 'no-merge' }} | Neutron"
+    name: "${{ inputs.KERNEL_NAME }} | 5.10 | ${{ inputs.UPSTREAM_TAG || 'no-merge' }} | Neutron"
     runs-on: ubuntu-latest
     permissions:
       contents: write
 
     env:
-      KERNEL_NAME: ${{ inputs.KERNEL_NAME || 'kamiwarga' }}
+      KERNEL_NAME: ${{ inputs.KERNEL_NAME || 'Aetherium' }}
       BASE_REPO: ${{ inputs.BASE_REPO }}
-      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'android12-5.10' }}
-      BASE_REF: ${{ inputs.BASE_REF }}
+      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'aetherium' }}
       UPSTREAM_TAG: ${{ inputs.UPSTREAM_TAG }}
       MERGE_STRATEGY: ${{ inputs.MERGE_STRATEGY || 'theirs-auto' }}
       ENABLE_KSU: ${{ inputs.ENABLE_KERNELSU_NEXT }}
@@ -164,13 +116,6 @@ jobs:
       ENABLE_LZ4KD: ${{ inputs.ENABLE_LZ4KD }}
       ENABLE_NTSYNC: ${{ inputs.ENABLE_NTSYNC }}
       ENABLE_BLACKLIST: ${{ inputs.ENABLE_BLACKLIST }}
-      PACKAGE_FORMAT: ${{ inputs.PACKAGE_FORMAT || 'both' }}
-      BOOT_HEADER_VERSION: ${{ inputs.BOOT_HEADER_VERSION || '4' }}
-      KERNEL_COMPRESSION: ${{ inputs.KERNEL_COMPRESSION || 'lz4' }}
-      BOOT_CMDLINE: ${{ inputs.BOOT_CMDLINE || 'loglevel=0' }}
-      OS_VERSION: ${{ inputs.OS_VERSION || '14.0.0' }}
-      OS_PATCH_LEVEL: ${{ inputs.OS_PATCH_LEVEL || '2026-01' }}
-      STOCK_BOOT_URL: ${{ inputs.STOCK_BOOT_URL }}
 
     steps:
       - name: Checkout builder
@@ -216,24 +161,13 @@ jobs:
       - name: Clone base kernel
         run: |
           echo "::group::Cloning Luminaire Tools (from aetherium-build)"
-          git clone --depth=1 https://github.com/kaminarich/aetherium-build.git luminaire_tools || true
+          git clone --depth=1 https://github.com/kaminarich/aetherium-build.git luminaire_tools
           echo "::endgroup::"
 
-          echo "::group::Available remote branches on $BASE_REPO"
-          git ls-remote --heads "$BASE_REPO" | awk '{print "  - " $2}' | sed 's|refs/heads/||' || true
+          echo "::group::Cloning base kernel: $BASE_REPO ($BASE_BRANCH)"
+          git clone --branch "$BASE_BRANCH" "$BASE_REPO" kernel
           echo "::endgroup::"
-
-          echo "::group::Cloning base kernel: $BASE_REPO (branch: $BASE_BRANCH)"
-          if [ -n "$BASE_REF" ]; then
-            git clone --no-checkout "$BASE_REPO" kernel
-            cd kernel
-            git fetch --depth=1 origin "$BASE_REF" && git checkout FETCH_HEAD || git checkout "$BASE_REF"
-          else
-            git clone --depth=1 --branch "$BASE_BRANCH" "$BASE_REPO" kernel
-            cd kernel
-          fi
-          echo "::endgroup::"
-
+          cd kernel
           echo "Base HEAD: $(git log --oneline -1)"
           echo "Total commits: $(git rev-list --count HEAD)"
 
@@ -335,6 +269,7 @@ jobs:
             export ROOT_DIR="$GITHUB_WORKSPACE"
             export LUMINAIRE_PATCH_DIR="$GITHUB_WORKSPACE/luminaire_tools"
 
+            # 🛠️ Tambahan: Deklarasikan fungsi untuk resukisu.sh / sukisu.sh
             function log() { echo "✅ $1"; }
             export -f log
             function error() { echo "❌ $1"; exit 1; }
@@ -343,10 +278,10 @@ jobs:
             export -f warn
 
             echo "::group::Integrating $ROOT_MANAGER"
-
+            
             if [ "$ROOT_MANAGER" = "KernelSU-Next" ]; then
               curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/${{ inputs.KSU_NEXT_BRANCH }}/kernel/setup.sh" | bash -s "${{ inputs.KSU_NEXT_BRANCH }}"
-
+              
               DEFCONFIG="arch/arm64/configs/gki_defconfig"
               if [ -f "$DEFCONFIG" ]; then
                 echo "" >> "$DEFCONFIG"
@@ -381,20 +316,20 @@ jobs:
               fi
               bash "$LUMINAIRE_PATCH_DIR/kernel/android14-6.1-lts/ksu/sukisu/sukisu.sh"
             fi
-
+            
             echo "::endgroup::"
 
             if [ ! -d "drivers/kernelsu" ] && [ ! -d "KernelSU" ]; then
               echo "::error::Root Manager integration failed"
               exit 1
             fi
-
+            
+            # Set KSU_VER dari file script jika tersedia
             if [ -z "$RESUKISU_VERSION_DISPLAY" ] && [ -z "$SUKISU_VERSION_DISPLAY" ]; then
               echo "KSU_VER=$ROOT_MANAGER" >> $GITHUB_ENV
             fi
             cd ..
           fi
-
       - name: Patch SuSFS for 5.10
         if: inputs.ENABLE_KERNELSU_NEXT == true && inputs.ENABLE_SUSFS == true
         run: |
@@ -418,12 +353,14 @@ jobs:
             echo "::warning::SuSFS patch had issues applying cleanly, some hunks may have failed or already been applied."
           }
 
+          # Cek hunk yang gagal
           if find . -name '*.rej' | grep -q .; then
             echo "::error::Ada hunk SuSFS yang gagal:"
             find . -name '*.rej'
             exit 1
           fi
 
+          # Fix set_nameidata arguments (some 5.10 kernels use 3 args instead of 4)
           echo "::group::Fixing set_nameidata in fs/namei.c"
           sed -i 's/set_nameidata(nd, old_dfd, fake_filename, NULL)/set_nameidata(nd, old_dfd, fake_filename)/g' fs/namei.c
           echo "::endgroup::"
@@ -449,12 +386,7 @@ jobs:
 
       - name: Fix susfs statfs forward declarations
         if: inputs.ENABLE_KERNELSU_NEXT == true && inputs.ENABLE_SUSFS == true
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/scripts/fix-susfs-statfs.sh" ]; then
-            bash "$GITHUB_WORKSPACE/scripts/fix-susfs-statfs.sh"
-          else
-            echo "::notice::scripts/fix-susfs-statfs.sh tidak ada, dilewati."
-          fi
+        run: bash "$GITHUB_WORKSPACE/scripts/fix-susfs-statfs.sh"
         working-directory: kernel
 
       # ──────────────────────────────────────────────
@@ -462,26 +394,30 @@ jobs:
       # ──────────────────────────────────────────────
       - name: Apply Optimization Addons
         run: |
-          if [ ! -d "$GITHUB_WORKSPACE/add-on/addons" ]; then
-            echo "::notice::Folder add-on/addons tidak ada, dilewati."
-            exit 0
-          fi
-
           cd kernel
           export KERNEL_SRC="$PWD"
           export KERNEL_VERSION="5.10"
           export LUMINAIRE_PATCH_DIR="$GITHUB_WORKSPACE"
           export ROOT_DIR="$GITHUB_WORKSPACE"
-
+          
           echo "::group::Mempersiapkan Lingkungan Addons secara Otomatis"
+          # 1. Update hardcoded paths dari kernel/ ke add-on/
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/addons/|/add-on/addons/|g' {} +
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/patches/|/add-on/patches/|g' {} +
+          
+          # 2. Hancurkan backtick nyasar di droidspaces.sh
           sed -i 's/^KABI_PATCH=.*/KABI_PATCH="$LUMINAIRE_PATCH_DIR\/add-on\/patches\/001_GKI-below-6_12-fix_sysvipc_kabi_6_7_8.patch"/g' "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh" 2>/dev/null || true
+          
+          # 3. FIX HARDCODE 6.1 DI LZ4KD.SH! Ubah 6.1 menjadi versi kernel aktual yang dibuild
           sed -i 's|/zram_patch/6.1/|/zram_patch/${KERNEL_VERSION}/|g' "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" 2>/dev/null || true
+          
+          # 4. Mencegah infinite hang: Paksa semua curl agar timeout maksimal 15 detik
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/curl -LSs /curl -LSs -m 15 /g' {} +
+          
+          # 5. Mencegah stuck: Paksa semua command patch memakai --batch
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/patch -p1/patch -p1 --batch/g' {} +
           echo "::endgroup::"
-
+          
           function log() { echo "✅ $1"; }
           export -f log
           function error() { echo "❌ $1"; exit 1; }
@@ -489,19 +425,19 @@ jobs:
           function warn() { echo "⚠️ $1"; }
           export -f warn
 
-          if [ "${{ inputs.ENABLE_BLACKLIST }}" = "true" ] && [ -f "$GITHUB_WORKSPACE/add-on/addons/blacklist/blacklist.sh" ]; then
+          if [ "${{ inputs.ENABLE_BLACKLIST }}" = "true" ]; then
             bash "$GITHUB_WORKSPACE/add-on/addons/blacklist/blacklist.sh"
           fi
-          if [ "${{ inputs.ENABLE_BBRV3 }}" = "true" ] && [ -f "$GITHUB_WORKSPACE/add-on/addons/bbrv3/bbrv3.sh" ]; then
+          if [ "${{ inputs.ENABLE_BBRV3 }}" = "true" ]; then
             bash "$GITHUB_WORKSPACE/add-on/addons/bbrv3/bbrv3.sh"
           fi
-          if [ "${{ inputs.ENABLE_DROIDSPACES }}" = "true" ] && [ -f "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh" ]; then
+          if [ "${{ inputs.ENABLE_DROIDSPACES }}" = "true" ]; then
             bash "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh"
           fi
-          if [ "${{ inputs.ENABLE_LZ4KD }}" = "true" ] && [ -f "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" ]; then
+          if [ "${{ inputs.ENABLE_LZ4KD }}" = "true" ]; then
             bash "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh"
           fi
-          if [ "${{ inputs.ENABLE_NTSYNC }}" = "true" ] && [ -f "$GITHUB_WORKSPACE/add-on/addons/ntsync/ntsync.sh" ]; then
+          if [ "${{ inputs.ENABLE_NTSYNC }}" = "true" ]; then
             bash "$GITHUB_WORKSPACE/add-on/addons/ntsync/ntsync.sh"
           fi
 
@@ -531,8 +467,10 @@ jobs:
           export LLVM_IAS=1
           export CROSS_COMPILE=aarch64-linux-gnu-
 
-          export KBUILD_BUILD_USER="kamiwarga"
-          export KBUILD_BUILD_HOST="actions"
+          # Stamp the version banner (Linux version ... user@host ...)
+          # with Aetherium builder identity instead of the runner default.
+          export KBUILD_BUILD_USER="aetherium"
+          export KBUILD_BUILD_HOST="kaminarich"
 
           echo "::group::Configuring (gki_defconfig)"
           make O=out gki_defconfig
@@ -565,9 +503,13 @@ jobs:
           }
           echo "::endgroup::"
 
+          # Copy output
           cp out/arch/arm64/boot/Image* "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
+
+          echo "── Build output ──"
           ls -lh "$GITHUB_WORKSPACE/dist/"
 
+          # Extract kernel version dynamically
           if [ -f out/include/generated/utsrelease.h ]; then
             KVER=$(grep UTS_RELEASE out/include/generated/utsrelease.h | cut -d'"' -f2)
             echo "Kernel version: $KVER"
@@ -577,98 +519,67 @@ jobs:
           fi
 
       # ──────────────────────────────────────────────
-      # 6. Prepare release metadata
-      # ──────────────────────────────────────────────
-      - name: Prepare release metadata
-        id: meta
-        run: |
-          [ -f "$GITHUB_WORKSPACE/dist/Image" ] || { echo "::error::Image not found"; exit 1; }
-
-          KSU_TAG=""
-          if [ "$ENABLE_KSU" = "true" ]; then
-            case "$ROOT_MANAGER" in
-              KernelSU-Next) KSU_TAG="-KSU-Next" ;;
-              ReSukiSU)      KSU_TAG="-ReSukiSU" ;;
-              SuKiSU-Ultra)  KSU_TAG="-SuKiSU" ;;
-            esac
-            [ "$ENABLE_SUSFS" = "true" ] && KSU_TAG="${KSU_TAG}-SuSFS"
-          fi
-
-          UPSTREAM_LABEL="${UPSTREAM_TAG:-base-only}"
-          DATE_TAG=$(date +%Y%m%d)
-          BUILD_NAME="${KERNEL_NAME}-${BASE_BRANCH}-${UPSTREAM_LABEL}${KSU_TAG}-Neutron"
-          RELEASE_TAG="${BUILD_NAME}-${DATE_TAG}-${GITHUB_RUN_NUMBER}"
-
-          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
-          echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
-          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
-
-      # ──────────────────────────────────────────────
-      # 7. Package with AnyKernel3
+      # 6. Package with AnyKernel3 (AetheriumAnykernel)
       # ──────────────────────────────────────────────
       - name: Package with AnyKernel3
-        if: inputs.PACKAGE_FORMAT == 'anykernel' || inputs.PACKAGE_FORMAT == 'both'
+        id: artifacts
         run: |
           echo "::group::Packaging with AetheriumAnykernel (branch: gki)"
           git clone --depth=1 -b gki https://github.com/kaminarich/AetheriumAnykernel.git anykernel
-          cp "$GITHUB_WORKSPACE/dist/Image" anykernel/Image
-          cd anykernel
-          zip -r9 "$GITHUB_WORKSPACE/dist/${RELEASE_TAG}.zip" . --exclude="*.git*" --exclude="README.md" --exclude="*.placeholder"
-          echo "::endgroup::"
 
-      # ──────────────────────────────────────────────
-      # 8. Package boot.img
-      # ──────────────────────────────────────────────
-      - name: Package boot.img
-        if: inputs.PACKAGE_FORMAT == 'boot_img' || inputs.PACKAGE_FORMAT == 'both'
-        run: |
-          echo "::group::Packaging boot.img (header v${BOOT_HEADER_VERSION}, ${KERNEL_COMPRESSION})"
-          mkdir -p mkbootimg_work
-          git clone --depth=1 https://android.googlesource.com/platform/system/tools/mkbootimg mkbootimg_work/mkbootimg
-
-          KERNEL_BIN="mkbootimg_work/Image.pack"
-          case "$KERNEL_COMPRESSION" in
-            lz4)  lz4 -f -12 "$GITHUB_WORKSPACE/dist/Image" "$KERNEL_BIN" ;;
-            gzip) gzip -n -9 -c "$GITHUB_WORKSPACE/dist/Image" > "$KERNEL_BIN" ;;
-            none) cp "$GITHUB_WORKSPACE/dist/Image" "$KERNEL_BIN" ;;
-          esac
-
-          RAMDISK_ARG=""
-          if [ -n "$STOCK_BOOT_URL" ]; then
-            curl -fsSL "$STOCK_BOOT_URL" -o mkbootimg_work/stock_boot.img
-            python3 mkbootimg_work/mkbootimg/unpack_bootimg.py --boot_img mkbootimg_work/stock_boot.img --out mkbootimg_work/unpacked
-            [ -f mkbootimg_work/unpacked/ramdisk ] && RAMDISK_ARG="--ramdisk mkbootimg_work/unpacked/ramdisk"
+          if [ ! -f "$GITHUB_WORKSPACE/dist/Image" ]; then
+            echo "::error::Image not found, cannot pack AnyKernel3"
+            exit 1
           fi
 
-          python3 mkbootimg_work/mkbootimg/mkbootimg.py \
-            --header_version "$BOOT_HEADER_VERSION" \
-            --kernel "$KERNEL_BIN" \
-            $RAMDISK_ARG \
-            --cmdline "$BOOT_CMDLINE" \
-            --os_version "$OS_VERSION" \
-            --os_patch_level "$OS_PATCH_LEVEL" \
-            -o "$GITHUB_WORKSPACE/dist/${RELEASE_TAG}-boot.img"
+          cp "$GITHUB_WORKSPACE/dist/Image" anykernel/Image
+
+          KSU_TAG=""
+          if [ "$ENABLE_KSU" = "true" ]; then
+            if [ "$ROOT_MANAGER" = "KernelSU-Next" ]; then
+              KSU_TAG="-KSU-Next"
+            elif [ "$ROOT_MANAGER" = "ReSukiSU" ]; then
+              KSU_TAG="-ReSukiSU"
+            elif [ "$ROOT_MANAGER" = "SuKiSU-Ultra" ]; then
+              KSU_TAG="-SuKiSU"
+            fi
+            
+            if [ "$ENABLE_SUSFS" = "true" ]; then
+              KSU_TAG="${KSU_TAG}-SuSFS"
+            fi
+          fi
+
+          UPSTREAM_LABEL="${UPSTREAM_TAG:-base-only}"
+          BUILD_NAME="${KERNEL_NAME}-5.10-${UPSTREAM_LABEL}${KSU_TAG}-Neutron"
+          DATE_TAG=$(date +%Y%m%d)
+          ZIP_NAME="${BUILD_NAME}-${DATE_TAG}-${GITHUB_RUN_NUMBER}"
+
+          cd anykernel
+          zip -r9 "../dist/${ZIP_NAME}.zip" . --exclude="*.git*" --exclude="README.md" --exclude="*.placeholder"
+
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "date_tag=$DATE_TAG" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
           echo "::endgroup::"
 
       # ──────────────────────────────────────────────
-      # 9. Upload & Release to GitHub
+      # 7. Upload & Release to GitHub
       # ──────────────────────────────────────────────
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.ZIP_NAME }}
           path: |
-            ${{ github.workspace }}/dist/${{ env.RELEASE_TAG }}.zip
-            ${{ github.workspace }}/dist/${{ env.RELEASE_TAG }}-boot.img
-          if-no-files-found: ignore
+            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
           retention-days: 30
           compression-level: 0
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.release_tag }}
-          name: "${{ steps.meta.outputs.build_name }}"
+          tag_name: ${{ steps.artifacts.outputs.release_tag }}
+          name: "${{ steps.artifacts.outputs.build_name }}"
           body: |
             ## 🔧 ${{ inputs.KERNEL_NAME }} — Android 5.10 GKI Kernel
 
@@ -680,21 +591,19 @@ jobs:
             | **Compiler** | ${{ env.CLANG_VER }} |
             | **Root Manager** | ${{ env.KSU_VER }} |
             | **SuSFS** | ${{ env.SUSFS_STATUS }} |
-            | **Format** | ${{ inputs.PACKAGE_FORMAT }} |
             | **Build** | #${{ github.run_number }} |
 
             ### 📥 Flash
-            1. Download `.zip` (AnyKernel3) atau `boot.img` di bawah
-            2. Flash via **TWRP / EXKM / FKM / KernelSU Manager** atau **fastboot**
+            1. Download zip below
+            2. Flash via **TWRP / EXKM / FKM** atau KernelSU Manager.
             3. Reboot
           files: |
-            ${{ github.workspace }}/dist/${{ env.RELEASE_TAG }}.zip
-            ${{ github.workspace }}/dist/${{ env.RELEASE_TAG }}-boot.img
+            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
           draft: false
           prerelease: false
 
       # ──────────────────────────────────────────────
-      # 10. Send to Telegram
+      # 8. Send to Telegram
       # ──────────────────────────────────────────────
       - name: Send to Telegram
         env:
@@ -706,24 +615,29 @@ jobs:
             exit 0
           fi
 
-          FINAL_KSU_VER="${RESUKISU_VERSION_DISPLAY:-${SUKISU_VERSION_DISPLAY:-${{ env.KSU_VER }}}}"
+          echo "Sending ZIP to Telegram..."
+
+          if [ -n "$RESUKISU_VERSION_DISPLAY" ]; then
+            FINAL_KSU_VER="ReSukiSU $RESUKISU_VERSION_DISPLAY"
+          elif [ -n "$SUKISU_VERSION_DISPLAY" ]; then
+            FINAL_KSU_VER="SuKiSU-Ultra $SUKISU_VERSION_DISPLAY"
+          else
+            FINAL_KSU_VER="${{ env.KSU_VER }}"
+          fi
+
           CAPTION="Build Completed
           Kernel Version: ${{ env.KVER }}
           Compiler: ${{ env.CLANG_VER }}
           Root Manager: $FINAL_KSU_VER
           SuSFS: ${{ env.SUSFS_STATUS }}
-          LTO: ${{ inputs.LTO_TYPE }}
-          Format: ${{ inputs.PACKAGE_FORMAT }}"
+          LTO: ${{ inputs.LTO_TYPE }}"
 
-          for f in "${{ github.workspace }}/dist/${RELEASE_TAG}.zip" "${{ github.workspace }}/dist/${RELEASE_TAG}-boot.img"; do
-            [ -f "$f" ] || continue
-            curl -F document=@"$f" \
-                 -F caption="$CAPTION" \
-                 "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument?chat_id=${TG_CHAT_ID}"
-          done
+          curl -F document=@"${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip" \
+               -F caption="$CAPTION" \
+               "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument?chat_id=${TG_CHAT_ID}"
 
       # ──────────────────────────────────────────────
-      # 11. Send Error to Telegram (On Failure)
+      # 9. Send Error to Telegram (On Failure)
       # ──────────────────────────────────────────────
       - name: Send Error Log to Telegram
         if: failure()
@@ -735,6 +649,8 @@ jobs:
             echo "Telegram tokens not set."
             exit 0
           fi
+
+          echo "Build Failed! Sending log to Telegram..."
 
           ERROR_LOG="error_log.txt"
           if [ -f kernel/build.log ]; then

@@ -1,4 +1,4 @@
-name: kamiwarga-linux 
+name: kamiwarga-linux
 
 on:
   workflow_dispatch:
@@ -93,6 +93,11 @@ on:
         required: true
         type: boolean
         default: false
+      BUILD_KO_MODULES:
+        description: "Build modul kernel (.ko)?"
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -102,9 +107,9 @@ jobs:
       contents: write
 
     env:
-      KERNEL_NAME: ${{ inputs.KERNEL_NAME || 'Aetherium' }}
+      KERNEL_NAME: ${{ inputs.KERNEL_NAME || 'kamiwarga' }}
       BASE_REPO: ${{ inputs.BASE_REPO }}
-      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'aetherium' }}
+      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'android12-5.10' }}
       UPSTREAM_TAG: ${{ inputs.UPSTREAM_TAG }}
       MERGE_STRATEGY: ${{ inputs.MERGE_STRATEGY || 'theirs-auto' }}
       ENABLE_KSU: ${{ inputs.ENABLE_KERNELSU_NEXT }}
@@ -116,6 +121,7 @@ jobs:
       ENABLE_LZ4KD: ${{ inputs.ENABLE_LZ4KD }}
       ENABLE_NTSYNC: ${{ inputs.ENABLE_NTSYNC }}
       ENABLE_BLACKLIST: ${{ inputs.ENABLE_BLACKLIST }}
+      BUILD_KO_MODULES: ${{ inputs.BUILD_KO_MODULES }}
 
     steps:
       - name: Checkout builder
@@ -278,10 +284,10 @@ jobs:
             export -f warn
 
             echo "::group::Integrating $ROOT_MANAGER"
-            
+
             if [ "$ROOT_MANAGER" = "KernelSU-Next" ]; then
               curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/${{ inputs.KSU_NEXT_BRANCH }}/kernel/setup.sh" | bash -s "${{ inputs.KSU_NEXT_BRANCH }}"
-              
+
               DEFCONFIG="arch/arm64/configs/gki_defconfig"
               if [ -f "$DEFCONFIG" ]; then
                 echo "" >> "$DEFCONFIG"
@@ -316,14 +322,14 @@ jobs:
               fi
               bash "$LUMINAIRE_PATCH_DIR/kernel/android14-6.1-lts/ksu/sukisu/sukisu.sh"
             fi
-            
+
             echo "::endgroup::"
 
             if [ ! -d "drivers/kernelsu" ] && [ ! -d "KernelSU" ]; then
               echo "::error::Root Manager integration failed"
               exit 1
             fi
-            
+
             # Set KSU_VER dari file script jika tersedia
             if [ -z "$RESUKISU_VERSION_DISPLAY" ] && [ -z "$SUKISU_VERSION_DISPLAY" ]; then
               echo "KSU_VER=$ROOT_MANAGER" >> $GITHUB_ENV
@@ -399,25 +405,25 @@ jobs:
           export KERNEL_VERSION="5.10"
           export LUMINAIRE_PATCH_DIR="$GITHUB_WORKSPACE"
           export ROOT_DIR="$GITHUB_WORKSPACE"
-          
+
           echo "::group::Mempersiapkan Lingkungan Addons secara Otomatis"
           # 1. Update hardcoded paths dari kernel/ ke add-on/
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/addons/|/add-on/addons/|g' {} +
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/patches/|/add-on/patches/|g' {} +
-          
+
           # 2. Hancurkan backtick nyasar di droidspaces.sh
           sed -i 's/^KABI_PATCH=.*/KABI_PATCH="$LUMINAIRE_PATCH_DIR\/add-on\/patches\/001_GKI-below-6_12-fix_sysvipc_kabi_6_7_8.patch"/g' "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh" 2>/dev/null || true
-          
+
           # 3. FIX HARDCODE 6.1 DI LZ4KD.SH! Ubah 6.1 menjadi versi kernel aktual yang dibuild
           sed -i 's|/zram_patch/6.1/|/zram_patch/${KERNEL_VERSION}/|g' "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" 2>/dev/null || true
-          
+
           # 4. Mencegah infinite hang: Paksa semua curl agar timeout maksimal 15 detik
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/curl -LSs /curl -LSs -m 15 /g' {} +
-          
+
           # 5. Mencegah stuck: Paksa semua command patch memakai --batch
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/patch -p1/patch -p1 --batch/g' {} +
           echo "::endgroup::"
-          
+
           function log() { echo "✅ $1"; }
           export -f log
           function error() { echo "❌ $1"; exit 1; }
@@ -468,9 +474,9 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
 
           # Stamp the version banner (Linux version ... user@host ...)
-          # with Aetherium builder identity instead of the runner default.
-          export KBUILD_BUILD_USER="aetherium"
-          export KBUILD_BUILD_HOST="kaminarich"
+          # with kamiwarga builder identity instead of the runner default.
+          export KBUILD_BUILD_USER="kamiwarga"
+          export KBUILD_BUILD_HOST="kernel-linux"
 
           echo "::group::Configuring (gki_defconfig)"
           make O=out gki_defconfig
@@ -502,6 +508,19 @@ jobs:
             exit 1
           }
           echo "::endgroup::"
+
+          if [ "$BUILD_KO_MODULES" = "true" ]; then
+            echo "::group::Compiling kernel modules (.ko)"
+            make O=out -j"$(nproc --all)" modules 2>&1 | tee -a build.log || {
+              echo "::error::Modules build failed! Check build.log."
+              exit 1
+            }
+            make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install
+            mkdir -p "$GITHUB_WORKSPACE/dist/ko"
+            find "$GITHUB_WORKSPACE/dist/modules_install" -type f -name "*.ko" -exec cp {} "$GITHUB_WORKSPACE/dist/ko/" \;
+            echo "── Compiled .ko count: $(find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name '*.ko' | wc -l) ──"
+            echo "::endgroup::"
+          fi
 
           # Copy output
           cp out/arch/arm64/boot/Image* "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
@@ -543,7 +562,7 @@ jobs:
             elif [ "$ROOT_MANAGER" = "SuKiSU-Ultra" ]; then
               KSU_TAG="-SuKiSU"
             fi
-            
+
             if [ "$ENABLE_SUSFS" = "true" ]; then
               KSU_TAG="${KSU_TAG}-SuSFS"
             fi
@@ -556,8 +575,20 @@ jobs:
 
           cd anykernel
           zip -r9 "../dist/${ZIP_NAME}.zip" . --exclude="*.git*" --exclude="README.md" --exclude="*.placeholder"
+          cd ..
+
+          MODULES_ZIP=""
+          if [ "$BUILD_KO_MODULES" = "true" ] && [ -d "$GITHUB_WORKSPACE/dist/ko" ]; then
+            if find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name "*.ko" | grep -q .; then
+              MODULES_ZIP="${ZIP_NAME}-modules.zip"
+              (cd "$GITHUB_WORKSPACE/dist/ko" && zip -r9 "$GITHUB_WORKSPACE/dist/${MODULES_ZIP}" .)
+            else
+              echo "::warning::BUILD_KO_MODULES=true tapi tidak ada file .ko yang dihasilkan."
+            fi
+          fi
 
           echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          echo "MODULES_ZIP=${MODULES_ZIP}" >> "$GITHUB_ENV"
           echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
           echo "date_tag=$DATE_TAG" >> "$GITHUB_OUTPUT"
           echo "release_tag=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
@@ -572,6 +603,8 @@ jobs:
           name: ${{ env.ZIP_NAME }}
           path: |
             ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
+            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}-modules.zip
+          if-no-files-found: ignore
           retention-days: 30
           compression-level: 0
 
@@ -591,6 +624,7 @@ jobs:
             | **Compiler** | ${{ env.CLANG_VER }} |
             | **Root Manager** | ${{ env.KSU_VER }} |
             | **SuSFS** | ${{ env.SUSFS_STATUS }} |
+            | **Modules (.ko)** | ${{ inputs.BUILD_KO_MODULES }} |
             | **Build** | #${{ github.run_number }} |
 
             ### 📥 Flash
@@ -599,6 +633,7 @@ jobs:
             3. Reboot
           files: |
             ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
+            ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}-modules.zip
           draft: false
           prerelease: false
 
@@ -635,6 +670,12 @@ jobs:
           curl -F document=@"${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip" \
                -F caption="$CAPTION" \
                "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument?chat_id=${TG_CHAT_ID}"
+
+          if [ -n "${{ env.MODULES_ZIP }}" ] && [ -f "${{ github.workspace }}/dist/${{ env.MODULES_ZIP }}" ]; then
+            curl -F document=@"${{ github.workspace }}/dist/${{ env.MODULES_ZIP }}" \
+                 -F caption="Modules (.ko) - $CAPTION" \
+                 "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument?chat_id=${TG_CHAT_ID}"
+          fi
 
       # ──────────────────────────────────────────────
       # 9. Send Error to Telegram (On Failure)

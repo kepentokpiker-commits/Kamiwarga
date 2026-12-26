@@ -14,7 +14,7 @@ on:
       BASE_BRANCH:
         description: "Base repo branch"
         required: true
-        default: "android12-5.10"
+        default: "uji-merge"
       UPSTREAM_TAG:
         description: "Google upstream tag to merge (leave empty to skip merge)"
         required: false
@@ -109,7 +109,7 @@ jobs:
     env:
       KERNEL_NAME: ${{ inputs.KERNEL_NAME || 'kamiwarga' }}
       BASE_REPO: ${{ inputs.BASE_REPO }}
-      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'android12-5.10' }}
+      BASE_BRANCH: ${{ inputs.BASE_BRANCH || 'uji-merge' }}
       UPSTREAM_TAG: ${{ inputs.UPSTREAM_TAG }}
       MERGE_STRATEGY: ${{ inputs.MERGE_STRATEGY || 'theirs-auto' }}
       ENABLE_KSU: ${{ inputs.ENABLE_KERNELSU_NEXT }}

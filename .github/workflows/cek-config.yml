@@ -3,6 +3,10 @@ name: cek-config
 on:
   workflow_dispatch:
     inputs:
+      KERNEL_REPO:
+        description: "URL repo kernel (HTTPS)"
+        required: true
+        default: "https://github.com/kepentokpiker-commits/kernel-linux.git"
       BASE_BRANCH:
         description: "Branch kernel"
         required: true
@@ -21,7 +25,15 @@ jobs:
 
       - name: Clone kernel
         run: |
-          git clone --depth=1 -b "${{ inputs.BASE_BRANCH }}" https://github.com/kepentokpiker-commits/kernel-linux.git kernel
+          REPO="${{ inputs.KERNEL_REPO }}"
+          case "$REPO" in
+            https://* | http://*) ;;
+            *)
+              echo "Error: KERNEL_REPO harus diawali https:// atau http://"
+              exit 1
+              ;;
+          esac
+          git clone --depth=1 -b "${{ inputs.BASE_BRANCH }}" "$REPO" kernel
           git -C kernel log -1 --oneline
 
       - name: Cek Kconfig

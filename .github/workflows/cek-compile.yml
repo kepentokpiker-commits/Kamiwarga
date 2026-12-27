@@ -10,7 +10,8 @@ jobs:
       - name: Pasang alat
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm flex bison bc libssl-dev libelf-dev
 
       - name: Clone kernel
         run: |
@@ -18,18 +19,58 @@ jobs:
           git -C kernel log -1 --oneline
 
       - name: Compile folder terkait
+        id: compile
         run: |
           cd kernel
           export ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-
-          make O=out gki_defconfig
-          make O=out -j"$(nproc)" modules_prepare
+          make O=out gki_defconfig > /dev/null 2>&1
+          make O=out -j"$(nproc)" modules_prepare > /dev/null 2>&1
+
+          set +e
           make O=out -k -j"$(nproc)" \
             drivers/pinctrl/mediatek/ drivers/clk/mediatek/ \
             drivers/soc/mediatek/ drivers/mfd/ drivers/regulator/ \
             drivers/input/keyboard/ drivers/reset/ drivers/phy/mediatek/ \
             drivers/scsi/ufs/ drivers/gpu/drm/panfrost/ \
-            > build.log 2>&1 && echo "SEMUA LOLOS" || {
-              echo "=== ERROR ==="
-              grep -E "error:|\*\*\*" build.log
-              exit 1
-            }
+            > build.log 2>&1
+          RC=$?
+          set -e
+
+          ERR_COUNT=$(grep -cE "error:|\*\*\*" build.log 2>/dev/null || true)
+          echo "status=$RC" >> "$GITHUB_OUTPUT"
+          echo "err_count=${ERR_COUNT:-0}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Hasil Cek Compile"
+            echo ""
+            echo "- Branch: \`uji-merge\`"
+            echo "- Commit: \`$(git log -1 --oneline)\`"
+            if [ "$RC" -eq 0 ]; then
+              echo "- Status: **SEMUA LOLOS**"
+            else
+              echo "- Status: **GAGAL** (exit code \`$RC\`, terdeteksi \`${ERR_COUNT:-0}\` baris error/stop)"
+            fi
+            echo ""
+            if [ "${ERR_COUNT:-0}" -gt 0 ]; then
+              echo "### Ringkasan Error"
+              echo '```text'
+              grep -E "error:|\*\*\*" build.log | head -n 80
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$RC" -ne 0 ]; then
+            echo "Cek selesai dengan error. Lihat detail di Summary dan artifact build.log."
+            exit 1
+          fi
+
+          echo "SEMUA LOLOS (detail ada di Summary)."
+
+      - name: Upload build.log ke Actions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cek-compile-build-log
+          path: kernel/build.log
+          if-no-files-found: ignore
+          retention-days: 14

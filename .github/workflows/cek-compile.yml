@@ -1,0 +1,35 @@
+name: cek-compile
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pasang alat
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev
+
+      - name: Clone kernel
+        run: |
+          git clone --depth=1 -b uji-merge https://github.com/kepentokpiker-commits/kernel-linux.git kernel
+          git -C kernel log -1 --oneline
+
+      - name: Compile folder terkait
+        run: |
+          cd kernel
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-
+          make O=out gki_defconfig
+          make O=out -j"$(nproc)" modules_prepare
+          make O=out -k -j"$(nproc)" \
+            drivers/pinctrl/mediatek/ drivers/clk/mediatek/ \
+            drivers/soc/mediatek/ drivers/mfd/ drivers/regulator/ \
+            drivers/input/keyboard/ drivers/reset/ drivers/phy/mediatek/ \
+            drivers/scsi/ufs/ drivers/gpu/drm/panfrost/ \
+            > build.log 2>&1 && echo "SEMUA LOLOS" || {
+              echo "=== ERROR ==="
+              grep -E "error:|\*\*\*" build.log
+              exit 1
+            }

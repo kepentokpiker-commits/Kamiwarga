@@ -14,7 +14,7 @@ jobs:
 
       - name: Clone kernel
         run: |
-          git clone --depth=1 -b uji-merge https://github.com/kepentokpiker-commits/kernel-linux.git kernel
+          git clone --depth=1 -b uji-merge https://github.com/kepentokpiker/kernel-linux.git kernel
           git -C kernel log -1 --oneline
 
       - name: Compile folder terkait

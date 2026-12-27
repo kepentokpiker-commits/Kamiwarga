@@ -2,11 +2,26 @@ name: cek-compile
 
 on:
   workflow_dispatch:
+    inputs:
+      KERNEL_REPO:
+        description: "URL repo kernel (HTTPS)"
+        required: true
+        default: "https://github.com/kepentokpiker/kernel-linux.git"
+      BASE_BRANCH:
+        description: "Branch kernel"
+        required: true
+        default: "uji-merge"
+      CEK_KO:
+        description: "Cek bersama ko (pakai ko/modules.config)"
+        type: boolean
+        default: true
 
 jobs:
   cek:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Pasang alat
         run: |
           sudo apt-get update
@@ -14,16 +29,36 @@ jobs:
             clang lld llvm flex bison bc libssl-dev libelf-dev
 
       - name: Clone kernel
+        env:
+          KERNEL_REPO: ${{ inputs.KERNEL_REPO }}
+          BASE_BRANCH: ${{ inputs.BASE_BRANCH }}
         run: |
-          git clone --depth=1 -b uji-merge https://github.com/kepentokpiker/kernel-linux.git kernel
+          case "$KERNEL_REPO" in
+            https://* | http://*) ;;
+            *)
+              echo "Error: KERNEL_REPO harus diawali https:// atau http://"
+              exit 1
+              ;;
+          esac
+          git clone --depth=1 -b "$BASE_BRANCH" "$KERNEL_REPO" kernel
           git -C kernel log -1 --oneline
 
       - name: Compile folder terkait
         id: compile
+        env:
+          KERNEL_REPO: ${{ inputs.KERNEL_REPO }}
+          BASE_BRANCH: ${{ inputs.BASE_BRANCH }}
+          CEK_KO: ${{ inputs.CEK_KO }}
         run: |
           cd kernel
           export ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-
           make O=out gki_defconfig > /dev/null 2>&1
+
+          if [ "$CEK_KO" = "true" ]; then
+            scripts/kconfig/merge_config.sh -m -O out out/.config "$GITHUB_WORKSPACE/ko/modules.config"
+            make O=out olddefconfig > /dev/null 2>&1
+          fi
+
           make O=out -j"$(nproc)" modules_prepare > /dev/null 2>&1
 
           set +e
@@ -43,7 +78,9 @@ jobs:
           {
             echo "## Hasil Cek Compile"
             echo ""
-            echo "- Branch: \`uji-merge\`"
+            echo "- Repo: \`$KERNEL_REPO\`"
+            echo "- Branch: \`$BASE_BRANCH\`"
+            echo "- Cek bersama ko: \`$CEK_KO\`"
             echo "- Commit: \`$(git log -1 --oneline)\`"
             if [ "$RC" -eq 0 ]; then
               echo "- Status: **SEMUA LOLOS**"

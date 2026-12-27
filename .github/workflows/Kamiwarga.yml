@@ -1,4 +1,4 @@
-Name: kamiwarga-linux
+name: kamiwarga-linux
 
 on:
   workflow_dispatch:

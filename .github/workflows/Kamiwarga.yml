@@ -101,7 +101,7 @@ on:
 
 jobs:
   build:
-    name: "${{ inputs.KERNEL_NAME }} | 5.10 | ${{ inputs.UPSTREAM_TAG || 'no-merge' }} | Neutron"
+    name: "${{ inputs.KERNEL_NAME }} \vert{} 5.10 \vert{}${{ inputs.UPSTREAM_TAG || 'no-merge' }} | Neutron"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,7 +166,7 @@ jobs:
       # ──────────────────────────────────────────────
       - name: Clone base kernel
         run: |
-          echo "::group::Cloning Build Tools (kepentokpiker-commits/Build.git)"
+          echo "::group::Cloning Build Tools (kepentokpiker/Build.git)"
           git clone --depth=1 https://github.com/kepentokpiker/Build.git luminaire_tools
           echo "::endgroup::"
 
@@ -206,7 +206,7 @@ jobs:
               git merge "refs/tags/$UPSTREAM_TAG" \
                 -X theirs \
                 --no-edit \
-                -m "Merge upstream $UPSTREAM_TAG into $BASE_BRANCH (auto: theirs)" || {
+                -m "Merge upstream $UPSTREAM_TAG into$BASE_BRANCH (auto: theirs)" || {
                   echo "::warning::Merge had issues, attempting to resolve remaining conflicts..."
                   git diff --name-only --diff-filter=U | while read f; do
                     echo "  Resolving: $f (accepting upstream)"
@@ -220,7 +220,7 @@ jobs:
               git merge "refs/tags/$UPSTREAM_TAG" \
                 -X ours \
                 --no-edit \
-                -m "Merge upstream $UPSTREAM_TAG into $BASE_BRANCH (auto: ours)" || {
+                -m "Merge upstream $UPSTREAM_TAG into$BASE_BRANCH (auto: ours)" || {
                   echo "::warning::Merge had issues, attempting to resolve remaining conflicts..."
                   git diff --name-only --diff-filter=U | while read f; do
                     echo "  Resolving: $f (keeping ours)"
@@ -233,7 +233,7 @@ jobs:
               echo "Strategy: Fail if any conflicts"
               git merge "refs/tags/$UPSTREAM_TAG" \
                 --no-edit \
-                -m "Merge upstream $UPSTREAM_TAG into $BASE_BRANCH" || {
+                -m "Merge upstream $UPSTREAM_TAG into$BASE_BRANCH" || {
                   echo "::error::Merge conflicts detected! Conflicting files:"
                   git diff --name-only --diff-filter=U
                   echo ""
@@ -285,7 +285,7 @@ jobs:
             echo "::group::Integrating $ROOT_MANAGER"
 
             if [ "$ROOT_MANAGER" = "KernelSU-Next" ]; then
-              curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/${{ inputs.KSU_NEXT_BRANCH }}/kernel/setup.sh" | bash -s "${{ inputs.KSU_NEXT_BRANCH }}"
+              curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/${{ inputs.KSU_NEXT_BRANCH }}/kernel/setup.sh" \vert{} bash -s "${{ inputs.KSU_NEXT_BRANCH }}"
 
               DEFCONFIG="arch/arm64/configs/gki_defconfig"
               if [ -f "$DEFCONFIG" ]; then
@@ -406,7 +406,7 @@ jobs:
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/addons/|/add-on/addons/|g' {} +
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's|/kernel/patches/|/add-on/patches/|g' {} +
           sed -i 's/^KABI_PATCH=.*/KABI_PATCH="$LUMINAIRE_PATCH_DIR\/add-on\/patches\/001_GKI-below-6_12-fix_sysvipc_kabi_6_7_8.patch"/g' "$GITHUB_WORKSPACE/add-on/addons/droidspaces/droidspaces.sh" 2>/dev/null || true
-          sed -i 's|/zram_patch/6.1/|/zram_patch/${KERNEL_VERSION}/|g' "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" 2>/dev/null || true
+          sed -i 's|/zram_patch/6.1/|/zram_patch/${KERNEL_VERSION}/\vert{}g' "$GITHUB_WORKSPACE/add-on/addons/lz4kd/lz4kd.sh" 2>/dev/null || true
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/curl -LSs /curl -LSs -m 15 /g' {} +
           find "$GITHUB_WORKSPACE/add-on/addons" -type f -name "*.sh" -exec sed -i 's/patch -p1/patch -p1 --batch/g' {} +
           echo "::endgroup::"
@@ -463,51 +463,74 @@ jobs:
           export KBUILD_BUILD_USER="kamiwarga"
           export KBUILD_BUILD_HOST="kernel-linux"
 
-          echo "::group::Configuring (gki_defconfig)"
-          make O=out gki_defconfig
-          echo "::endgroup::"
+          make O=out gki_defconfig > /dev/null 2>&1
 
           if [ "$BUILD_KO_MODULES" = "true" ] && [ -f "$GITHUB_WORKSPACE/ko/modules.config" ]; then
-            echo "::group::Applying ko/modules.config"
-            scripts/kconfig/merge_config.sh -m -O out out/.config "$GITHUB_WORKSPACE/ko/modules.config"
-            make O=out olddefconfig
-            echo "::endgroup::"
+            scripts/kconfig/merge_config.sh -m -O out out/.config "$GITHUB_WORKSPACE/ko/modules.config" > /dev/null 2>&1
+            make O=out olddefconfig > /dev/null 2>&1
           fi
 
           case "$LTO" in
             thin)
-              echo "::group::Applying LTO=thin"
               scripts/config --file out/.config \
                 -e LTO_CLANG -e LTO_CLANG_THIN \
                 -d LTO_NONE -d LTO_CLANG_FULL
-              make O=out olddefconfig
-              echo "::endgroup::"
+              make O=out olddefconfig > /dev/null 2>&1
               ;;
             full)
-              echo "::group::Applying LTO=full"
               scripts/config --file out/.config \
                 -e LTO_CLANG -e LTO_CLANG_FULL \
                 -d LTO_NONE -d LTO_CLANG_THIN
-              make O=out olddefconfig
-              echo "::endgroup::"
+              make O=out olddefconfig > /dev/null 2>&1
               ;;
           esac
 
-          echo "::group::Compiling kernel"
-          set -o pipefail
-          make O=out -j"$(nproc --all)" Image 2>&1 | tee build.log || {
-            echo "::error::Build failed! Check build.log."
+          set +e
+          make O=out -j"$(nproc --all)" Image > build.log 2>&1
+          BUILD_RC=$?
+          set -e
+
+          if [ "$BUILD_RC" -ne 0 ]; then
+            ERR_COUNT=$(grep -cE "error:|undefined reference|\*\*\*" build.log 2>/dev/null || true)
+            {
+              echo "## Build Kernel Gagal"
+              echo ""
+              echo "- Status: **GAGAL** (exit code \`$BUILD_RC\`, terdeteksi \`${ERR_COUNT:-0}\` baris error)"
+              echo ""
+              echo "### Ringkasan Error"
+              echo '```text'
+              grep -E "error:|undefined reference|\*\*\*" build.log | tail -n 80
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            cp build.log "$GITHUB_WORKSPACE/dist/build.log" 2>/dev/null || true
+            echo "Build gagal. Ringkasan ada di Summary dan log lengkap di artifact."
             exit 1
-          }
-          echo "::endgroup::"
+          fi
 
           if [ "$BUILD_KO_MODULES" = "true" ]; then
-            echo "::group::Compiling kernel modules (.ko)"
-            make O=out -j"$(nproc --all)" modules 2>&1 | tee -a build.log || {
-              echo "::error::Modules build failed! Check build.log."
+            set +e
+            make O=out -j"$(nproc --all)" modules >> build.log 2>&1
+            MOD_RC=$?
+            set -e
+
+            if [ "$MOD_RC" -ne 0 ]; then
+              ERR_COUNT=$(grep -cE "error:|undefined reference|\*\*\*" build.log 2>/dev/null || true)
+              {
+                echo "## Build Modules (.ko) Gagal"
+                echo ""
+                echo "- Status: **GAGAL** (exit code \`$MOD_RC\`, terdeteksi \`${ERR_COUNT:-0}\` baris error)"
+                echo ""
+                echo "### Ringkasan Error"
+                echo '```text'
+                grep -E "error:|undefined reference|\*\*\*" build.log | tail -n 80
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              cp build.log "$GITHUB_WORKSPACE/dist/build.log" 2>/dev/null || true
+              echo "Build modules gagal. Ringkasan ada di Summary dan log lengkap di artifact."
               exit 1
-            }
-            make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install
+            fi
+
+            make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install >> build.log 2>&1
             mkdir -p "$GITHUB_WORKSPACE/dist/ko"
 
             if [ -f "$GITHUB_WORKSPACE/ko/modules.list" ]; then
@@ -521,22 +544,29 @@ jobs:
               find "$GITHUB_WORKSPACE/dist/modules_install" -type f -name "*.ko" -exec cp {} "$GITHUB_WORKSPACE/dist/ko/" \;
             fi
 
-            echo "── Compiled .ko count: $(find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name '*.ko' | wc -l) ──"
-            echo "::endgroup::"
+            KO_COUNT=$(find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name '*.ko' | wc -l)
+            echo "KO_COUNT=$KO_COUNT" >> $GITHUB_ENV
+          else
+            echo "KO_COUNT=0" >> $GITHUB_ENV
           fi
 
           cp out/arch/arm64/boot/Image* "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
-
-          echo "── Build output ──"
-          ls -lh "$GITHUB_WORKSPACE/dist/"
+          cp build.log "$GITHUB_WORKSPACE/dist/build.log" 2>/dev/null || true
 
           if [ -f out/include/generated/utsrelease.h ]; then
             KVER=$(grep UTS_RELEASE out/include/generated/utsrelease.h | cut -d'"' -f2)
-            echo "Kernel version: $KVER"
             echo "KVER=$KVER" >> $GITHUB_ENV
           else
             echo "KVER=Unknown" >> $GITHUB_ENV
           fi
+
+          {
+            echo "## Build Kernel Berhasil"
+            echo ""
+            echo "- Kernel Version: \`${KVER:-Unknown}\`"
+            echo "- Modules (.ko): \`${KO_COUNT:-0}\`"
+            echo "- Build output: \`dist/Image\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # ──────────────────────────────────────────────
       # 6. Package with AnyKernel3 (Anykernel.git)
@@ -545,7 +575,7 @@ jobs:
         id: artifacts
         run: |
           echo "::group::Packaging with Anykernel (branch: gki)"
-          git clone --depth=1 -b gki https://github.com/kepentokpiker-commits/Anykernel.git anykernel
+          git clone --depth=1 -b gki https://github.com/kepentokpiker/Anykernel.git anykernel
 
           if [ ! -f "$GITHUB_WORKSPACE/dist/Image" ]; then
             echo "::error::Image not found, cannot pack AnyKernel3"
@@ -575,14 +605,14 @@ jobs:
           ZIP_NAME="${BUILD_NAME}-${DATE_TAG}-${GITHUB_RUN_NUMBER}"
 
           cd anykernel
-          zip -r9 "../dist/${ZIP_NAME}.zip" . --exclude="*.git*" --exclude="README.md" --exclude="*.placeholder"
+          zip -r9 "../dist/${ZIP_NAME}.zip" . --exclude="*.git*" --exclude="README.md" --exclude="*.placeholder" > /dev/null
           cd ..
 
           MODULES_ZIP=""
           if [ "$BUILD_KO_MODULES" = "true" ] && [ -d "$GITHUB_WORKSPACE/dist/ko" ]; then
             if find "$GITHUB_WORKSPACE/dist/ko" -maxdepth 1 -name "*.ko" | grep -q .; then
               MODULES_ZIP="${ZIP_NAME}-modules.zip"
-              (cd "$GITHUB_WORKSPACE/dist/ko" && zip -r9 "$GITHUB_WORKSPACE/dist/${MODULES_ZIP}" .)
+              (cd "$GITHUB_WORKSPACE/dist/ko" && zip -r9 "$GITHUB_WORKSPACE/dist/${MODULES_ZIP}" . > /dev/null)
             else
               echo "::warning::BUILD_KO_MODULES=true tapi tidak ada file .ko yang cocok di dist/ko."
             fi
@@ -599,12 +629,14 @@ jobs:
       # 7. Upload & Release to GitHub
       # ──────────────────────────────────────────────
       - name: Upload artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ZIP_NAME }}
+          name: ${{ env.ZIP_NAME || 'kamiwarga-build-logs' }}
           path: |
             ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}.zip
             ${{ github.workspace }}/dist/${{ env.ZIP_NAME }}-modules.zip
+            ${{ github.workspace }}/dist/build.log
           if-no-files-found: ignore
           retention-days: 30
           compression-level: 0

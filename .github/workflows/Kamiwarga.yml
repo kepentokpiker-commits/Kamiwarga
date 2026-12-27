@@ -10,7 +10,7 @@ on:
       BASE_REPO:
         description: "Base kernel repo (kamiwarga/GKI-Kernel or any android12-5.10 GKI source)"
         required: true
-        default: "https://github.com/kepentokpiker-commits/kernel-linux.git"
+        default: "https://github.com/kepentokpiker/kernel-linux.git"
       BASE_BRANCH:
         description: "Base repo branch"
         required: true
@@ -167,7 +167,7 @@ jobs:
       - name: Clone base kernel
         run: |
           echo "::group::Cloning Build Tools (kepentokpiker-commits/Build.git)"
-          git clone --depth=1 https://github.com/kepentokpiker-commits/Build.git luminaire_tools
+          git clone --depth=1 https://github.com/kepentokpiker/Build.git luminaire_tools
           echo "::endgroup::"
 
           echo "::group::Cloning base kernel: $BASE_REPO ($BASE_BRANCH)"

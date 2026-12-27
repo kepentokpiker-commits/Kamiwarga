@@ -1,0 +1,66 @@
+name: cek-config
+
+on:
+  workflow_dispatch:
+    inputs:
+      BASE_BRANCH:
+        description: "Branch kernel"
+        required: true
+        default: "uji-merge"
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang alat
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev
+
+      - name: Clone kernel
+        run: |
+          git clone --depth=1 -b "${{ inputs.BASE_BRANCH }}" https://github.com/kepentokpiker-commits/kernel-linux.git kernel
+          git -C kernel log -1 --oneline
+
+      - name: Cek Kconfig
+        run: |
+          cd kernel
+          export ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu-
+          LIST=$(grep -o '^CONFIG_[A-Z0-9_]*' ../ko/modules.config)
+
+          make O=out gki_defconfig
+          cp out/.config gki.config
+
+          scripts/kconfig/merge_config.sh -m -O out out/.config ../ko/modules.config
+          make O=out olddefconfig
+
+          nilai() {
+            v=$(grep -E "^$2=" "$1" | cut -d= -f2)
+            echo "${v:-MATI}"
+          }
+
+          printf '%-45s %-6s %s\n' CONFIG GKI BUILD-KO
+          for c in $LIST; do
+            printf '%-45s %-6s %s\n' "$c" "$(nilai gki.config $c)" "$(nilai out/.config $c)"
+          done
+
+          echo
+          echo "=== YANG MATI: aturan Kconfig-nya ==="
+          for c in $LIST; do
+            [ "$(nilai gki.config $c)" = MATI ] || [ "$(nilai out/.config $c)" = MATI ] || continue
+            echo "--- $c"
+            s=${c#CONFIG_}
+            f=$(grep -rlE "^(menu)?config $s\$" --include='Kconfig*' . | head -n 1)
+            if [ -z "$f" ]; then
+              echo "simbol tidak ada di source"
+              continue
+            fi
+            echo "$f"
+            awk -v s="$s" '
+              $1 ~ /^(menu)?config$/ { p = ($2 == s) }
+              /^(if|endif|menu|endmenu|choice|endchoice)/ { p = 0 }
+              p && /config |depends|select/
+            ' "$f"
+          done

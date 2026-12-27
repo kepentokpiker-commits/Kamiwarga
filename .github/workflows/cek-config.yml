@@ -53,26 +53,46 @@ jobs:
             echo "${v:-MATI}"
           }
 
-          printf '%-45s %-6s %s\n' CONFIG GKI BUILD-KO
-          for c in $LIST; do
-            printf '%-45s %-6s %s\n' "$c" "$(nilai gki.config $c)" "$(nilai out/.config $c)"
-          done
+          SUMMARY="$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Cek Kconfig"
+            echo ""
+            echo "- Repo: \`${{ inputs.KERNEL_REPO }}\`"
+            echo "- Branch: \`${{ inputs.BASE_BRANCH }}\`"
+            echo "- Commit: \`$(git log -1 --oneline)\`"
+            echo ""
+            echo "| CONFIG | GKI | BUILD-KO |"
+            echo "| --- | --- | --- |"
+            for c in $LIST; do
+              echo "| \`$c\` | $(nilai gki.config "$c") | $(nilai out/.config "$c") |"
+            done
 
-          echo
-          echo "=== YANG MATI: aturan Kconfig-nya ==="
-          for c in $LIST; do
-            [ "$(nilai gki.config $c)" = MATI ] || [ "$(nilai out/.config $c)" = MATI ] || continue
-            echo "--- $c"
-            s=${c#CONFIG_}
-            f=$(grep -rlE "^(menu)?config $s\$" --include='Kconfig*' . | head -n 1)
-            if [ -z "$f" ]; then
-              echo "simbol tidak ada di source"
-              continue
-            fi
-            echo "$f"
-            awk -v s="$s" '
-              $1 ~ /^(menu)?config$/ { p = ($2 == s) }
-              /^(if|endif|menu|endmenu|choice|endchoice)/ { p = 0 }
-              p && /config |depends|select/
-            ' "$f"
-          done
+            echo ""
+            echo "### Yang mati: aturan Kconfig"
+            for c in $LIST; do
+              g=$(nilai gki.config "$c")
+              b=$(nilai out/.config "$c")
+              if [ "$g" != "MATI" ] && [ "$b" != "MATI" ]; then
+                continue
+              fi
+              echo "<details>"
+              echo "<summary><code>$c</code> (GKI: $g, BUILD-KO: $b)</summary>"
+              echo ""
+              s=${c#CONFIG_}
+              f=$(grep -rlE "^(menu)?config $s\$" --include='Kconfig*' . | head -n 1)
+              if [ -z "$f" ]; then
+                echo "simbol tidak ada di source"
+              else
+                echo "**File:** \`$f\`"
+                echo '```kconfig'
+                awk -v s="$s" '
+                  $1 ~ /^(menu)?config$/ { p = ($2 == s) }
+                  /^(if|endif|menu|endmenu|choice|endchoice)/ { p = 0 }
+                  p && /config |depends|select/
+                ' "$f"
+                echo '```'
+              fi
+              echo ""
+              echo "</details>"
+            done
+          } >> "$SUMMARY"

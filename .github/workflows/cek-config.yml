@@ -6,7 +6,7 @@ on:
       KERNEL_REPO:
         description: "URL repo kernel (HTTPS)"
         required: true
-        default: "https://github.com/kepentokpiker-commits/kernel-linux.git"
+        default: "https://github.com/kepentokpiker/kernel-linux.git"
       BASE_BRANCH:
         description: "Branch kernel"
         required: true

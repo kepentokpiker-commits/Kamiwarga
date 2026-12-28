@@ -33,3 +33,7 @@ mtk-pmic-keys.ko
 reset-ti-syscon.ko
 phy-mtk-ufs.ko
 ufs-mediatek.ko
+cqhci.ko
+mtk-dvfsrc.ko
+mtk-mmc-autok.ko
+mtk-mmc.ko

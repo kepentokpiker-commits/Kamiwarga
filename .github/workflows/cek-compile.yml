@@ -66,7 +66,7 @@ jobs:
             drivers/pinctrl/mediatek/ drivers/clk/mediatek/ \
             drivers/soc/mediatek/ drivers/mfd/ drivers/regulator/ \
             drivers/input/keyboard/ drivers/reset/ drivers/phy/mediatek/ \
-            drivers/scsi/ufs/ drivers/gpu/drm/panfrost/ \
+            drivers/scsi/ufs/ drivers/gpu/drm/panfrost/ drivers/mmc/ \
             > build.log 2>&1
           RC=$?
           set -e

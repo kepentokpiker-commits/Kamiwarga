@@ -40,3 +40,4 @@ mtk-mmc.ko
 mtk-dvfsrc-start.ko
 mtk-dvfsrc-regulator.ko
 mtk-dvfsrc-devfreq.ko
+mtk-emi.ko

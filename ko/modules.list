@@ -37,3 +37,6 @@ cqhci.ko
 mtk-dvfsrc.ko
 mtk-mmc-autok.ko
 mtk-mmc.ko
+mtk-dvfsrc-start.ko
+mtk-dvfsrc-regulator.ko
+mtk-dvfsrc-devfreq.ko

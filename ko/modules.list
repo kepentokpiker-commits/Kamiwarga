@@ -41,3 +41,7 @@ mtk-dvfsrc-start.ko
 mtk-dvfsrc-regulator.ko
 mtk-dvfsrc-devfreq.ko
 mtk-emi.ko
+mtk-kpd.ko
+mtk-spmi-pmic.ko
+mtk-spmi-pmic-debug.ko
+regmap-spmi.ko

@@ -45,3 +45,7 @@ mtk-kpd.ko
 mtk-spmi-pmic.ko
 mtk-spmi-pmic-debug.ko
 regmap-spmi.ko
+phy-mtk-tphy.ko
+musb_hdrc.ko
+musb_main.ko
+extcon-mtk-usb.ko

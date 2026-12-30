@@ -47,3 +47,4 @@ phy-mtk-tphy.ko
 musb_hdrc.ko
 mediatek.ko
 extcon-mtk-usb.ko
+mtk_wdt.ko

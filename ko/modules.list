@@ -53,3 +53,4 @@ i2c-mt65xx.ko
 rtc-mt6397.ko
 reboot-mode.ko
 syscon-reboot-mode.ko
+mcDrvModule.ko

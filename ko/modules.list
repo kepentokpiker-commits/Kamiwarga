@@ -49,3 +49,7 @@ mediatek.ko
 extcon-mtk-usb.ko
 mtk_wdt.ko
 focaltech_ft3683g.ko
+i2c-mt65xx.ko
+rtc-mt6397.ko
+reboot-mode.ko
+syscon-reboot-mode.ko

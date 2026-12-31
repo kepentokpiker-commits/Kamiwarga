@@ -48,3 +48,4 @@ musb_hdrc.ko
 mediatek.ko
 extcon-mtk-usb.ko
 mtk_wdt.ko
+focaltech_ft3683g.ko

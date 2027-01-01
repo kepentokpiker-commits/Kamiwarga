@@ -507,7 +507,9 @@ jobs:
               echo "::error::Modules build failed! Check build.log."
               exit 1
             }
-            make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install
+            echo "WS=[$GITHUB_WORKSPACE] REL=[$(cat out/include/config/kernel.release)]"
+            id; ls -ld "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/dist" || true
+            make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/dist/modules_install" modules_install V=1
             mkdir -p "$GITHUB_WORKSPACE/dist/ko"
 
             if [ -f "$GITHUB_WORKSPACE/ko/modules.list" ]; then

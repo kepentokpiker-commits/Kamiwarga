@@ -74,3 +74,5 @@ mtk_battery_oc_throttling.ko
 mtk_low_battery_throttling.ko
 mt6375-charger.ko
 tcpc_mt6375.ko
+pmic_lbat_service.ko
+bat_id_adc.ko

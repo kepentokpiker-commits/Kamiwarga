@@ -54,3 +54,8 @@ rtc-mt6397.ko
 reboot-mode.ko
 syscon-reboot-mode.ko
 mcDrvModule.ko
+pd_dbg_info.ko
+tcpc_class.ko
+tcpc_rt1711h.ko
+tcpci_late_sync.ko
+rt_pd_manager.ko

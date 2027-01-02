@@ -78,3 +78,4 @@ pmic_lbat_service.ko
 bat_id_adc.ko
 mt6577_auxadc.ko
 sc8950.ko
+mtk_chg_type_det.ko
